@@ -580,10 +580,14 @@ void plat_drc_jit_protect(int writable)
 
 static void apply_renderer()
 {
-   PicoIn.opt &= ~(POPT_ALT_RENDERER|POPT_EN_SOFTSCALE);
+   PicoIn.opt &= ~(POPT_ALT_RENDERER|POPT_EN_SOFTSCALE|POPT_EN_DBL_HEIGHT);
    PicoIn.opt |= POPT_DIS_32C_BORDER;
    if (vout_format == PDF_NONE)
       PicoIn.opt |= POPT_ALT_RENDERER;
+#ifndef RENDER_GSKIT_PS2
+   if (vout_format == PDF_RGB555) // the 8bit buffer only has room for 240 lines
+      PicoIn.opt |= POPT_EN_DBL_HEIGHT;
+#endif
    PicoDrawSetOutFormat(vout_format, 0);
    if (!vout_16bit && vout_format == PDF_8BIT)
       PicoDrawSetOutBuf(Pico.est.Draw2FB, 328);

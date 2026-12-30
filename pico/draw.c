@@ -110,6 +110,17 @@ int rendlines;
 static int skip_next_line=0;
 static int draw_interlace_line=0;
 
+// draw both fields of interlace mode 2, if the frontend can take it. The asm
+// layer renderers only draw the even field.
+static int DrawDoubleHeight(const struct PicoEState *est)
+{
+#ifdef _ASM_DRAW_C
+  return 0;
+#else
+  return (est->rendstatus & PDRAW_INTERLACE) && (PicoIn.opt & POPT_EN_DBL_HEIGHT);
+#endif
+}
+
 static int DrawInterlaceScanline(const struct PicoEState *est)
 {
   return (est->DrawScanline << 1) | draw_interlace_line;
@@ -117,7 +128,7 @@ static int DrawInterlaceScanline(const struct PicoEState *est)
 
 static int DrawOutputScanline(const struct PicoEState *est, int line, int offs, int subline)
 {
-  if (est->rendstatus & PDRAW_INTERLACE)
+  if (DrawDoubleHeight(est))
     return (line << 1) | subline;
   return line + offs;
 }
@@ -1793,7 +1804,7 @@ PICO_INTERNAL void PicoFrameStart(void)
 
   out_loffs = loffs;
   out_lines = lines;
-  if (est->rendstatus & PDRAW_INTERLACE) {
+  if (DrawDoubleHeight(est)) {
     out_loffs = 0;
     out_lines <<= 1;
   }
@@ -1834,7 +1845,7 @@ PICO_INTERNAL void PicoFrameStart(void)
 static void DrawBlankedLine(int line, int offs, int sh, int bgc)
 {
   struct PicoEState *est = &Pico.est;
-  int interlace = !!(est->rendstatus & PDRAW_INTERLACE);
+  int interlace = DrawDoubleHeight(est);
   int skip = skip_next_line;
   int sub;
 
@@ -1873,7 +1884,7 @@ static void DrawBlankedLine(int line, int offs, int sh, int bgc)
 static void PicoLine(int line, int offs, int sh, int bgc, int off, int on)
 {
   struct PicoEState *est = &Pico.est;
-  int interlace = !!(est->rendstatus & PDRAW_INTERLACE);
+  int interlace = DrawDoubleHeight(est);
   int skip = skip_next_line;
   int sub;
 
@@ -1935,7 +1946,7 @@ void PicoDrawSync(int to, int off, int on)
 
   pprof_start(draw);
 
-  offs = (est->rendstatus & PDRAW_INTERLACE) ? 0 : (240-rendlines) >> 1;
+  offs = DrawDoubleHeight(est) ? 0 : (240-rendlines) >> 1;
   if (to >= rendlines)
     to = rendlines-1;
 
@@ -1951,7 +1962,7 @@ void PicoDrawSync(int to, int off, int on)
   else if (!(est->rendstatus & PDRAW_SYNC_NEEDED)) {
     // nothing has changed in VDP/VRAM and buffer is the same -> no sync needed
     int count = to+1 - est->DrawScanline;
-    if (!(est->rendstatus & PDRAW_INTERLACE)) {
+    if (!DrawDoubleHeight(est)) {
       est->HighCol += count*HighColIncrement;
       est->DrawLineDest = (char *)est->DrawLineDest + count*DrawLineDestIncrement;
     }
